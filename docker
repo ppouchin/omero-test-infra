@@ -140,6 +140,35 @@ run() {
     fi
 }
 
+run_app() {
+    COMPONENT=web
+    USER=omero-web
+    OMERO_DIST="/opt/omero/web/OMERO.web"
+    start_up
+    CID=$(get_cid web)
+    install
+    java
+    run app deps || echo ignore
+    # As the only web-container action
+    # give the app a chance to modify
+    # the docker container. This may
+    # need to be formalized later.
+    (
+        COMPONENT=server
+        USER=omero-server
+        OMERO_DIST="/opt/omero/server/OMERO.server"
+        CID=$(get_cid omero)
+        install
+        run app srv || echo ignore
+    )
+    wait_on_login
+    run py common
+    run py check
+    run py setup
+    run app config
+    run --user app build
+}
+
 install() {
     if [ $# -eq 0 ] || [ $1 != "--nosrc" ]; then
         $ACTION docker cp -L .      $CID:/$TARGET
@@ -183,32 +212,7 @@ for STAGE in $STAGES; do
     export $STAGE
     case "$STAGE" in
         app)
-            export COMPONENT=web
-            export USER=omero-web
-            export OMERO_DIST="/opt/omero/web/OMERO.web"
-            start_up
-            export CID=$(get_cid web)
-            install
-            java
-            run app deps || echo ignore
-            # As the only web-container action
-            # give the app a chance to modify
-            # the docker container. This may
-            # need to be formalized later.
-            (
-                COMPONENT=server
-                USER=omero-server
-                OMERO_DIST="/opt/omero/server/OMERO.server"
-                CID=$(get_cid omero)
-                install
-                run app srv || echo ignore
-            )
-            wait_on_login
-            run py common
-            run py check
-            run py setup
-            run app config
-            run --user app build
+            run_app
             ;;
         cli)
             export COMPONENT=server
